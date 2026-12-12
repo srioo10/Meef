@@ -34,11 +34,14 @@ void ctx_add_func(CDContext *ctx, char *name, unsigned long long addr) {
     ctx->funcs[ctx->n_funcs++] = (Func){ name, addr, ctx->n_insns, 0 };
 }
 
-// Name of the called symbol in "401020 <CreateFileA@plt>", or NULL for
+// Name of the called symbol in "401020 <CreateFileA@plt>" or, after pe_imports.py,
+// "QWORD PTR [rip+0x10bfc] <USER32.dll!MessageBoxA>". NULL for unresolved
 // indirect calls and calls into the middle of a function ("<main+0x10>").
 static char *call_symbol(const char *ops) {
     const char *lt = ops ? strchr(ops, '<') : NULL, *gt = lt ? strchr(lt, '>') : NULL;
     if (!gt || memchr(lt, '+', gt - lt)) return NULL;
+    const char *bang = memchr(lt, '!', gt - lt);
+    if (bang) lt = bang;        // drop the DLL
     char *s = strndup(lt + 1, gt - lt - 1), *at = strchr(s, '@');
     if (at) *at = '\0';     // puts@plt, memcpy@@GLIBC_2.14
     return s;
@@ -60,7 +63,7 @@ void ctx_add_insn(CDContext *ctx, unsigned long long addr, char *mnem, char *ops
 
     if (is_call(base) || is_jmp(base)) {    // jmp to an import = tail call
         char *sym = call_symbol(ops);
-        if (sym && (is_call(base) || strstr(ops, "@plt"))) ctx_add_api(ctx, sym);
+        if (sym && (is_call(base) || strstr(ops, "@plt") || strchr(ops, '!'))) ctx_add_api(ctx, sym);
         free(sym);
     }
 }

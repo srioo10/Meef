@@ -1,5 +1,6 @@
 #!/bin/bash
-# Frontend tests: known CFG on a hand-checked function, raw-bytes input, and full coverage on a real binary.
+# Frontend tests: known CFG on a hand-checked function, raw-bytes input, full coverage on a real binary,
+# and PE imports named through the IAT (needs mingw and pefile; MINGW64/MINGW32/PY override the tools).
 set -euo pipefail
 cd "$(dirname "$0")"
 P=../src/cd_frontend/meef_parser
@@ -36,3 +37,28 @@ assert got == want, (got, want)
 assert open(f"{T}/ls.err").read() == "", "parse errors on /bin/ls"
 print(f"ok: f cfg, raw bytes, /bin/ls {got}/{want} instructions, {ls['cfg']['num_blocks']} blocks")
 PY
+
+MINGW64=${MINGW64:-x86_64-w64-mingw32-gcc}; MINGW32=${MINGW32:-i686-w64-mingw32-gcc}; PY=${PY:-python3}
+if command -v ${MINGW64%% *} >/dev/null && command -v ${MINGW32%% *} >/dev/null && $PY -c 'import pefile' 2>/dev/null; then
+  for bits in 64 32; do
+    cc=MINGW$bits; ${!cc} -O2 -s hello_pe.c -luser32 -o "$T/pe.exe" 2>/dev/null   # -s: no symbols, so names can only come from the IAT
+    objdump -d -M intel --no-show-raw-insn -w "$T/pe.exe" > "$T/pe.asm"
+    $PY -I ../pe_imports.py "$T/pe.exe" "$T/pe.asm"
+    $P "$T/pe.asm" "$T/pe.json" >/dev/null 2>"$T/pe.err"
+    python3 -I - "$T" $bits <<'PY'
+import json, sys
+T = sys.argv[1]
+pe = json.load(open(f"{T}/pe.json"))
+apis = {a["name"] for a in pe["apis"]}
+assert {"MessageBoxA", "ExitProcess", "puts"} <= apis, sorted(apis)
+tac = [t.lower() for f in pe["functions"] for b in f["blocks"] for t in b["tac"]]
+assert "call user32.dll!messageboxa" in tac and "call kernel32.dll!exitprocess" in tac
+assert open(f"{T}/pe.err").read() == "", "parse errors on PE"
+print(f"ok: {sys.argv[2]}-bit PE, IAT calls named, {len(apis)} APIs")
+PY
+  done
+elif [ -n "${CI:-}" ]; then
+  echo "PE test needs mingw and pefile" >&2; exit 1
+else
+  echo "skip: PE test (no mingw or pefile)"
+fi

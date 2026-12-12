@@ -39,16 +39,18 @@ plus whole-file features: opcode counts, called APIs (`printf`, `CreateFileA`, .
 ```bash
 sudo apt install gcc make flex bison binutils     # Fedora: sudo dnf install gcc make flex bison binutils
 make -C src/cd_frontend                            # builds src/cd_frontend/meef_parser
-./disassemble.sh sample.exe sample.asm             # objdump -d -M intel, addresses kept
+pip install pefile                                 # PE import names
+./disassemble.sh sample.exe sample.asm             # objdump -d -M intel, addresses kept, PE imports named
 ./src/cd_frontend/meef_parser sample.asm out.json
 ```
 
-Works on ELF and PE files, anything `objdump` can disassemble. `python3 meef.py` runs a folder of `.asm` files and updates `data/catalog.csv`.
+Works on ELF and PE files, anything `objdump` can disassemble. For a PE, `disassemble.sh` runs `pe_imports.py`, which reads the import table with `pefile` and tags every call or jump through an IAT slot (`call QWORD PTR [rip+0x10bfc]`, `call DWORD PTR ds:0x413c34`) and every call to a `jmp [IAT]` thunk with its `DLL!function` name. The parser then lists `MessageBoxA` among the APIs and writes `call USER32.dll!MessageBoxA` in the 3AC, the same way it handles `printf@plt` on ELF. `python3 meef.py` runs a folder of `.asm` files and updates `data/catalog.csv`.
 
 ## How it works
 
 | Stage | File | Job |
 |---|---|---|
+| Imports | `pe_imports.py` | PE only: IAT slot address -> `DLL!function`, written into the asm as `<USER32.dll!MessageBoxA>` |
 | Lexer | `src/cd_frontend/lexer.l` | Tokenises objdump lines with start conditions: function headers, addresses, raw bytes, prefixed mnemonics (`rep stos`, `lock cmpxchg`), operands |
 | Parser | `src/cd_frontend/parser.y` | Grammar over lines, with error recovery so one odd line never stops the run |
 | CFG | `src/cd_frontend/cfg_builder.c` | Leaders = function start, in-function jump targets, instruction after a jump/ret. Edges for fallthrough, taken/not-taken, jumps. Indirect jumps are marked, never guessed |
@@ -61,18 +63,18 @@ Works on ELF and PE files, anything `objdump` can disassemble. `python3 meef.py`
 make -C src/cd_frontend test
 ```
 
-Checks the CFG of a hand-verified function, raw-bytes input, and that every instruction of `/bin/ls` is parsed with zero errors. Runs on every push.
+Checks the CFG of a hand-verified function, raw-bytes input, that every instruction of `/bin/ls` is parsed with zero errors, and that a stripped 32- and 64-bit PE built with mingw (`tests/hello_pe.c`) comes out with `MessageBoxA`, `ExitProcess` and `puts` named. Runs on every push.
 
 ## Limits
 
 - Static only: nothing is executed.
-- MSVC-style PE imports called through the IAT (`call [ds:0x40a0b4]`) show up as indirect calls, not API names, until import resolution lands.
+- PE import names cover calls and jumps that read an IAT slot directly, and calls to one-jump thunks. A slot first loaded into a register (`mov rax, [rip+...]; call rax`) or an API found with `GetProcAddress` stays an unnamed indirect call. A thunked import is counted once per call site plus once for the thunk itself.
 - Jump tables (`jmp [rax*8+...]`) end a block with `indirect: true` and no guessed edges.
 - The ML classifier in `data/models/` was trained on features from the old front end and needs retraining before its scores mean anything.
 
 ## Roadmap
 
 - Android: a Dalvik/smali front end that emits the same IR, as the engine behind a scam-APK checker.
-- PE import resolution with `pefile`, then retrain the classifier on a labelled set.
+- Retrain the classifier on a labelled set.
 
 MIT licensed.

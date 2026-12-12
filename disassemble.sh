@@ -59,6 +59,11 @@ disassemble_file() {
     # Clean the output
     clean_disassembly "$TEMP_RAW" "$OUTPUT"
     rm -f "$TEMP_RAW"
+
+    # PE: name calls through the import table (needs pefile)
+    if [ "$(head -c2 "$INPUT")" = "MZ" ]; then
+        python3 "$(dirname "$0")/pe_imports.py" "$INPUT" "$OUTPUT" || echo "[!] import names skipped (pip install pefile)"
+    fi
     
     # Verify output
     if [ ! -f "$OUTPUT" ] || [ ! -s "$OUTPUT" ]; then

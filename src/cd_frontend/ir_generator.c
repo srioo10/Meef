@@ -34,10 +34,12 @@ static int split_ops(const char *ops, char out[3][128]) {
 
 static void target_label(const CDContext *ctx, const Insn *in, char *buf, size_t sz) {
     unsigned long long t;
+    const char *lt = in->ops ? strchr(in->ops, '<') : NULL;
     int ti = direct_target(in->ops, &t) ? find_insn(ctx, &ctx->funcs[in->func], t) : -1;
-    if (ti >= 0) snprintf(buf, sz, "B%d", ctx->insns[ti].block);
-    else if (in->ops && strchr(in->ops, '<')) {
-        const char *lt = strchr(in->ops, '<'), *gt = strchr(lt, '>');
+    if (ti >= 0 && !(lt && is_call(in->base)))  // a named call (import thunk) beats a block label
+        snprintf(buf, sz, "B%d", ctx->insns[ti].block);
+    else if (lt) {
+        const char *gt = strchr(lt, '>');
         snprintf(buf, sz, "%.*s", gt ? (int)(gt - lt - 1) : 64, lt + 1);
     } else snprintf(buf, sz, "*%s", in->ops ? in->ops : "?");
 }
