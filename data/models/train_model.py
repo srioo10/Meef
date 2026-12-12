@@ -1,294 +1,84 @@
 #!/usr/bin/env python3
-"""
-Train ML model for malware detection
-Uses features extracted from compiler IR
-70% train, 15% validation, 15% test split
-"""
+"""Train and score the classifier exactly as data/models/PREREG.md says. No tuning.
 
-import pandas as pd
-import numpy as np
-from sklearn.model_selection import train_test_split, cross_val_score
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
-from sklearn.metrics import (classification_report, confusion_matrix, 
-                            accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
-from sklearn.preprocessing import StandardScaler
-import joblib
-from pathlib import Path
+    python3 data/models/train_model.py /path/to/meef_data/features.csv
+"""
+import csv
 import json
 import sys
+from pathlib import Path
 
-class MalwareClassifier:
-    def __init__(self, features_path="data/features_ml.csv", model_dir="data/models"):
-        self.features_path = features_path
-        self.model_dir = Path(model_dir)
-        self.model_dir.mkdir(parents=True, exist_ok=True)
-        
-        self.model = None
-        self.scaler = None
-        self.feature_names = None
-        
-    def load_features(self):
-        """Load feature CSV"""
-        try:
-            df = pd.read_csv(self.features_path)
-            print(f"[✓] Loaded features: {len(df)} samples, {len(df.columns)} columns")
-            return df
-        except Exception as e:
-            print(f"[✗] Error loading features: {e}")
-            return None
-    
-    def prepare_data(self, df):
-        """Prepare features and labels for training"""
-        # Remove non-feature columns
-        exclude_cols = ['sha256', 'label', 'label_binary']
-        feature_cols = [col for col in df.columns if col not in exclude_cols]
-        
-        X = df[feature_cols].values
-        y = df['label_binary'].values
-        
-        # Handle any NaN or inf values
-        X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
-        
-        self.feature_names = feature_cols
-        
-        print(f"[✓] Prepared {len(feature_cols)} features")
-        print(f"    Class distribution: Benign={np.sum(y==0)}, Malicious={np.sum(y==1)}")
-        
-        return X, y
-    
-    def train_model(self, X_train, y_train):
-        """Train Random Forest classifier"""
-        print("\n[*] Training Random Forest classifier...")
-        
-        # Scale features
-        self.scaler = StandardScaler()
-        X_train_scaled = self.scaler.fit_transform(X_train)
-        
-        # Train model
-        self.model = RandomForestClassifier(
-            n_estimators=100,
-            max_depth=20,
-            min_samples_split=5,
-            min_samples_leaf=2,
-            random_state=42,
-            n_jobs=-1,
-            verbose=0
-        )
-        
-        self.model.fit(X_train_scaled, y_train)
-        
-        print(f"[✓] Model trained with {self.model.n_estimators} trees")
-        
-        return X_train_scaled
-    
-    def evaluate_model(self, X_set, y_set, set_name="Test"):
-        """Evaluate model performance on a dataset"""
-        print(f"\n[*] Evaluating on {set_name} set...")
-        
-        X_set_scaled = self.scaler.transform(X_set)
-        
-        # Predictions
-        y_pred = self.model.predict(X_set_scaled)
-        y_pred_proba = self.model.predict_proba(X_set_scaled)[:, 1]
-        
-        # Metrics
-        accuracy = accuracy_score(y_set, y_pred)
-        precision = precision_score(y_set, y_pred, zero_division=0)
-        recall = recall_score(y_set, y_pred, zero_division=0)
-        f1 = f1_score(y_set, y_pred, zero_division=0)
-        
-        try:
-            auc = roc_auc_score(y_set, y_pred_proba)
-        except:
-            auc = 0.0
-        
-        print(f"\n╔══════════════════════════════════════════════════════════╗")
-        print(f"║            {set_name} Set Performance                         ║")
-        print(f"╠══════════════════════════════════════════════════════════╣")
-        print(f"║ Accuracy:  {accuracy*100:6.2f}%                                        ║")
-        print(f"║ Precision: {precision*100:6.2f}%                                        ║")
-        print(f"║ Recall:    {recall*100:6.2f}%                                        ║")
-        print(f"║ F1-Score:  {f1*100:6.2f}%                                        ║")
-        print(f"║ AUC-ROC:   {auc*100:6.2f}%                                        ║")
-        print(f"╚══════════════════════════════════════════════════════════╝")
-        
-        # Confusion Matrix
-        cm = confusion_matrix(y_set, y_pred)
-        print(f"\nConfusion Matrix ({set_name}):")
-        print(f"                Predicted")
-        print(f"              Benign  Malicious")
-        print(f"Actual Benign    {cm[0][0]:4d}     {cm[0][1]:4d}")
-        print(f"     Malicious   {cm[1][0]:4d}     {cm[1][1]:4d}")
-        
-        return {
-            'accuracy': accuracy,
-            'precision': precision,
-            'recall': recall,
-            'f1': f1,
-            'auc': auc,
-            'confusion_matrix': cm.tolist()
-        }
-    
-    def show_feature_importance(self, top_n=15):
-        """Show most important features"""
-        importances = self.model.feature_importances_
-        indices = np.argsort(importances)[::-1]
-        
-        print(f"\n📊 Top {top_n} Most Important Features:")
-        print(f"{'Rank':<6} {'Feature':<35} {'Importance':<12}")
-        print("=" * 55)
-        
-        for i in range(min(top_n, len(indices))):
-            idx = indices[i]
-            print(f"{i+1:<6} {self.feature_names[idx]:<35} {importances[idx]:.4f}")
-    
-    def save_model(self, train_metrics, val_metrics, test_metrics):
-        """Save trained model and metadata"""
-        try:
-            # Save model
-            model_path = self.model_dir / "malware_classifier.pkl"
-            joblib.dump(self.model, model_path)
-            print(f"\n[✓] Model saved to: {model_path}")
-            
-            # Save scaler
-            scaler_path = self.model_dir / "feature_scaler.pkl"
-            joblib.dump(self.scaler, scaler_path)
-            print(f"[✓] Scaler saved to: {scaler_path}")
-            
-            # Save metadata
-            metadata = {
-                'feature_names': self.feature_names,
-                'num_features': len(self.feature_names),
-                'train_metrics': train_metrics,
-                'validation_metrics': val_metrics,
-                'test_metrics': test_metrics,
-                'model_type': 'RandomForestClassifier',
-                'n_estimators': self.model.n_estimators,
-                'split_ratio': {
-                    'train': 0.70,
-                    'validation': 0.15,
-                    'test': 0.15
-                }
-            }
-            
-            metadata_path = self.model_dir / "model_metadata.json"
-            with open(metadata_path, 'w') as f:
-                json.dump(metadata, f, indent=2)
-            print(f"[✓] Metadata saved to: {metadata_path}")
-            
-            return True
-            
-        except Exception as e:
-            print(f"[✗] Error saving model: {e}")
-            return False
-    
-    def run(self):
-        """Run complete training pipeline with 70/15/15 split"""
-        print("╔══════════════════════════════════════════════════════════╗")
-        print("║              MEEF ML Model Training                      ║")
-        print("║         70% Train | 15% Validation | 15% Test            ║")
-        print("╚══════════════════════════════════════════════════════════╝")
-        print()
-        
-        # Load features
-        df = self.load_features()
-        if df is None or len(df) == 0:
-            print("[✗] No features to train on")
-            return False
-        
-        # Check class balance
-        if len(df['label'].unique()) < 2:
-            print("[✗] Need both benign and malicious samples for training")
-            return False
-        
-        # Prepare data
-        X, y = self.prepare_data(df)
-        
-        # Split data: 70% train, 30% temp (which becomes 15% val + 15% test)
-        print(f"\n[*] Splitting data (70% train, 15% validation, 15% test)...")
-        X_train, X_temp, y_train, y_temp = train_test_split(
-            X, y, test_size=0.30, random_state=42, stratify=y
-        )
-        
-        # Split temp into validation and test (50/50 of temp = 15%/15% of total)
-        X_val, X_test, y_val, y_test = train_test_split(
-            X_temp, y_temp, test_size=0.50, random_state=42, stratify=y_temp
-        )
-        
-        total_samples = len(X)
-        print(f"[✓] Train set:      {len(X_train)} samples ({len(X_train)/total_samples*100:.1f}%)")
-        print(f"[✓] Validation set: {len(X_val)} samples ({len(X_val)/total_samples*100:.1f}%)")
-        print(f"[✓] Test set:       {len(X_test)} samples ({len(X_test)/total_samples*100:.1f}%)")
-        
-        print(f"\n[*] Class distribution:")
-        print(f"    Train:      Benign={np.sum(y_train==0)}, Malicious={np.sum(y_train==1)}")
-        print(f"    Validation: Benign={np.sum(y_val==0)}, Malicious={np.sum(y_val==1)}")
-        print(f"    Test:       Benign={np.sum(y_test==0)}, Malicious={np.sum(y_test==1)}")
-        
-        # Train model
-        X_train_scaled = self.train_model(X_train, y_train)
-        
-        # Cross-validation on training set
-        print(f"\n[*] Running 5-fold cross-validation on training set...")
-        cv_scores = cross_val_score(self.model, X_train_scaled, y_train, cv=5, scoring='accuracy')
-        print(f"[✓] CV Accuracy: {cv_scores.mean()*100:.2f}% (+/- {cv_scores.std()*100:.2f}%)")
-        
-        # Evaluate on all three sets
-        train_metrics = self.evaluate_model(X_train, y_train, "Training")
-        val_metrics = self.evaluate_model(X_val, y_val, "Validation")
-        test_metrics = self.evaluate_model(X_test, y_test, "Test")
-        
-        # Show feature importance
-        self.show_feature_importance()
-        
-        # Print detailed classification report for test set
-        print(f"\n[*] Detailed Classification Report (Test Set):")
-        X_test_scaled = self.scaler.transform(X_test)
-        y_pred = self.model.predict(X_test_scaled)
-        print(classification_report(y_test, y_pred, 
-                                   target_names=['Benign', 'Malicious'],
-                                   zero_division=0))
-        
-        # Summary comparison
-        print(f"\n╔══════════════════════════════════════════════════════════╗")
-        print(f"║                Performance Comparison                    ║")
-        print(f"╠══════════════════════════════════════════════════════════╣")
-        print(f"║ Dataset     │ Accuracy │ Precision │ Recall │ F1-Score  ║")
-        print(f"╠═════════════╪══════════╪═══════════╪════════╪═══════════╣")
-        print(f"║ Training    │  {train_metrics['accuracy']*100:5.2f}%  │   {train_metrics['precision']*100:5.2f}%  │ {train_metrics['recall']*100:5.2f}% │  {train_metrics['f1']*100:5.2f}%   ║")
-        print(f"║ Validation  │  {val_metrics['accuracy']*100:5.2f}%  │   {val_metrics['precision']*100:5.2f}%  │ {val_metrics['recall']*100:5.2f}% │  {val_metrics['f1']*100:5.2f}%   ║")
-        print(f"║ Test        │  {test_metrics['accuracy']*100:5.2f}%  │   {test_metrics['precision']*100:5.2f}%  │ {test_metrics['recall']*100:5.2f}% │  {test_metrics['f1']*100:5.2f}%   ║")
-        print(f"╚══════════════════════════════════════════════════════════╝")
-        
-        # Check for overfitting
-        train_acc = train_metrics['accuracy']
-        val_acc = val_metrics['accuracy']
-        test_acc = test_metrics['accuracy']
-        
-        print(f"\n[*] Overfitting Analysis:")
-        if train_acc - val_acc > 0.05:
-            print(f"    ⚠️  Train-Val gap: {(train_acc-val_acc)*100:.2f}% (Possible overfitting)")
-        else:
-            print(f"    ✅ Train-Val gap: {(train_acc-val_acc)*100:.2f}% (Good generalization)")
-        
-        if val_acc - test_acc > 0.05:
-            print(f"    ⚠️  Val-Test gap: {(val_acc-test_acc)*100:.2f}% (Possible variance)")
-        else:
-            print(f"    ✅ Val-Test gap: {(val_acc-test_acc)*100:.2f}% (Consistent performance)")
-        
-        # Save model
-        success = self.save_model(train_metrics, val_metrics, test_metrics)
-        
-        if success:
-            print(f"\n[✓] Training complete!")
-            print(f"    Model ready for predictions")
-            print(f"    Final Test Accuracy: {test_acc*100:.2f}%")
-            print(f"    Next step: python3 predict.py <sample.asm>")
-        
-        return success
+import joblib
+import numpy as np
+import sklearn
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+HERE = Path(__file__).parent
+
+
+def model():
+    return RandomForestClassifier(n_estimators=100, max_depth=20, min_samples_split=5, min_samples_leaf=2,
+                                  random_state=42)
+
+
+def baseline():
+    return make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
+
+
+def scores(y, p):
+    pr, rc, f1, _ = precision_recall_fscore_support(y, p, average="binary", zero_division=0)
+    tn, fp, fn, tp = confusion_matrix(y, p, labels=[0, 1]).ravel()
+    return {"precision": round(pr, 3), "recall": round(rc, 3), "f1": round(f1, 3),
+            "confusion": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}}
+
+
+def main(features_csv):
+    meta = {r["sha256"]: r for r in csv.DictReader(open(HERE / "dataset.csv"))}
+    feats = {r.pop("sha256"): r for r in csv.DictReader(open(features_csv))}
+    assert feats.keys() == meta.keys(), "features.csv and dataset.csv list different files"
+    hashes = sorted(meta)
+    names = list(next(iter(feats.values())))
+    X = np.array([[float(feats[h][k]) for k in names] for h in hashes])
+    B = np.array([[np.log10(int(meta[h]["size"])), int(meta[h]["n_imports"])] for h in hashes])
+    y = np.array([meta[h]["label"] == "malicious" for h in hashes], dtype=int)
+    groups = np.array([meta[h]["group"] for h in hashes])
+    test = np.array([meta[h]["split"] == "test" for h in hashes])
+    assert not set(groups[test]) & set(groups[~test]), "a group is on both sides of the split"
+
+    clf = model().fit(X[~test], y[~test])
+    base = baseline().fit(B[~test], y[~test])
+    held_out = {"model": scores(y[test], clf.predict(X[test])), "baseline": scores(y[test], base.predict(B[test]))}
+
+    cv = {"model": [], "baseline": []}
+    for tr, te in GroupKFold(n_splits=5).split(X, y, groups):
+        cv["model"].append(scores(y[te], model().fit(X[tr], y[tr]).predict(X[te]))["f1"])
+        cv["baseline"].append(scores(y[te], baseline().fit(B[tr], y[tr]).predict(B[te]))["f1"])
+    cv = {k: {"f1_mean": round(float(np.mean(v)), 3), "f1_sd": round(float(np.std(v)), 3), "folds": v}
+          for k, v in cv.items()}
+
+    f1, base_f1 = held_out["model"]["f1"], held_out["baseline"]["f1"]
+    report = {
+        "prereg": "data/models/PREREG.md",
+        "passed": bool(f1 >= 0.80 and f1 >= base_f1 + 0.05),
+        "test": held_out,
+        "group_cv": cv,
+        "n": {"train": int((~test).sum()), "test": int(test.sum()),
+              "test_benign": int((test & (y == 0)).sum()), "test_malicious": int((test & (y == 1)).sum())},
+        "test_groups": sorted(set(groups[test])),
+        "feature_names": names,
+        "sklearn": sklearn.__version__,
+    }
+    joblib.dump(clf, HERE / "malware_classifier.pkl", compress=3)
+    (HERE / "model_metadata.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps({k: report[k] for k in ("passed", "test", "group_cv", "n", "test_groups")}, indent=2))
 
 
 if __name__ == "__main__":
-    classifier = MalwareClassifier()
-    success = classifier.run()
-    sys.exit(0 if success else 1)
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(sys.argv[1])

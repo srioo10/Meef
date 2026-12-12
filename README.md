@@ -70,11 +70,24 @@ Checks the CFG of a hand-verified function, raw-bytes input, that every instruct
 - Static only: nothing is executed.
 - PE import names cover calls and jumps that read an IAT slot directly, and calls to one-jump thunks. A slot first loaded into a register (`mov rax, [rip+...]; call rax`) or an API found with `GetProcAddress` stays an unnamed indirect call. A thunked import is counted once per call site plus once for the thunk itself.
 - Jump tables (`jmp [rax*8+...]`) end a block with `indirect: true` and no guessed edges.
-- The ML classifier in `data/models/` was trained on features from the old front end and needs retraining before its scores mean anything.
+- The ML classifier does not work yet. See below.
+
+## ML classifier: retrained, and it fails its bar
+
+The old model was trained on features from the old fake parser, so it is gone. The retrain followed [`data/models/PREREG.md`](data/models/PREREG.md), written before any training: 408 native (non-.NET) x86/x64 PE files, 175 benign from 12 open-source vendors (7-Zip, curl, fzf, jq, NASM, Notepad++, PortableGit, PuTTY, Python, ripgrep, VLC, zstd) and 240 malicious from 20 MalwareBazaar families, minus 7 malware files `objdump` could not read. The split is by group, so no vendor or family is in both train and test. The held-out groups are curl, Python, ripgrep, Akira, LockBit, RustyStealer, Socks5Systemz and Tofsee.
+
+| Held-out groups (105 files) | Precision | Recall | F1 | TN / FP / FN / TP |
+|---|---|---|---|---|
+| Random forest, 38 Meef IR features | 0.651 | 0.683 | **0.667** | 23 / 22 / 19 / 41 |
+| Baseline: logistic regression on file size + import count | 0.862 | 0.833 | **0.847** | 37 / 8 / 10 / 50 |
+
+The bar was F1 >= 0.80 and at least 0.05 above the baseline. The model misses both, and the two-feature baseline beats it. Grouped 5-fold CV over all files agrees: F1 0.745 +- 0.088 for the model against 0.750 +- 0.044 for the baseline. As it stands, the IR features add nothing over file size and import count.
+
+The test set is narrow on the benign side: 40 of its 45 benign files are Python extension modules, and the model calls 22 of them malicious. It also misses most RustyStealer (3/12 right) and Akira (4/12). These are observations, not fixes. The model was not tuned on the test set, and any next attempt needs a new pre-registration. `data/models/dataset.csv` lists every file by SHA-256 with its label, group and split. `build_dataset.py` rebuilds the features from a sample folder, `train_model.py` reruns the scoring and `predict.py` scores one file and prints this verdict with it.
 
 ## Roadmap
 
 - Android: a Dalvik/smali front end that emits the same IR, as the engine behind a scam-APK checker.
-- Retrain the classifier on a labelled set.
+- Classifier features that use the IR itself (API names, per-function CFG shapes) instead of whole-file counts, under a new pre-registration.
 
 MIT licensed.

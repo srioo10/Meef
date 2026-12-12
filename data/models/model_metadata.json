@@ -1,4 +1,70 @@
 {
+  "prereg": "data/models/PREREG.md",
+  "passed": false,
+  "test": {
+    "model": {
+      "precision": 0.651,
+      "recall": 0.683,
+      "f1": 0.667,
+      "confusion": {
+        "tn": 23,
+        "fp": 22,
+        "fn": 19,
+        "tp": 41
+      }
+    },
+    "baseline": {
+      "precision": 0.862,
+      "recall": 0.833,
+      "f1": 0.847,
+      "confusion": {
+        "tn": 37,
+        "fp": 8,
+        "fn": 10,
+        "tp": 50
+      }
+    }
+  },
+  "group_cv": {
+    "model": {
+      "f1_mean": 0.745,
+      "f1_sd": 0.088,
+      "folds": [
+        0.769,
+        0.634,
+        0.684,
+        0.894,
+        0.744
+      ]
+    },
+    "baseline": {
+      "f1_mean": 0.75,
+      "f1_sd": 0.044,
+      "folds": [
+        0.765,
+        0.827,
+        0.725,
+        0.696,
+        0.739
+      ]
+    }
+  },
+  "n": {
+    "train": 303,
+    "test": 105,
+    "test_benign": 45,
+    "test_malicious": 60
+  },
+  "test_groups": [
+    "Akira",
+    "LockBit",
+    "RustyStealer",
+    "Socks5Systemz",
+    "Tofsee",
+    "curl",
+    "python",
+    "ripgrep"
+  ],
   "feature_names": [
     "uses_network",
     "uses_fileops",
@@ -39,63 +105,5 @@
     "jmp_ratio",
     "api_to_opcode_ratio"
   ],
-  "num_features": 38,
-  "train_metrics": {
-    "accuracy": 0.997446536865624,
-    "precision": 0.9986238532110092,
-    "recall": 0.9977085242896425,
-    "f1": 0.9981659789087575,
-    "auc": 0.9997029033069537,
-    "confusion_matrix": [
-      [
-        948,
-        3
-      ],
-      [
-        5,
-        2177
-      ]
-    ]
-  },
-  "validation_metrics": {
-    "accuracy": 0.9821162444113264,
-    "precision": 0.9830508474576272,
-    "recall": 0.9914529914529915,
-    "f1": 0.9872340425531915,
-    "auc": 0.9983369121300155,
-    "confusion_matrix": [
-      [
-        195,
-        8
-      ],
-      [
-        4,
-        464
-      ]
-    ]
-  },
-  "test_metrics": {
-    "accuracy": 0.9776785714285714,
-    "precision": 0.9850107066381156,
-    "recall": 0.9829059829059829,
-    "f1": 0.983957219251337,
-    "auc": 0.9977061337355455,
-    "confusion_matrix": [
-      [
-        197,
-        7
-      ],
-      [
-        8,
-        460
-      ]
-    ]
-  },
-  "model_type": "RandomForestClassifier",
-  "n_estimators": 100,
-  "split_ratio": {
-    "train": 0.7,
-    "validation": 0.15,
-    "test": 0.15
-  }
+  "sklearn": "1.10.0"
 }
