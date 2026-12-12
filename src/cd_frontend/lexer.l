@@ -37,5 +37,6 @@ PFX     ((rep|repz|repe|repnz|repne|lock|bnd|notrack|data16|addr32|cs|ds|ss|es|f
 }
 <INS,OPS>\n                   { BEGIN INITIAL; return NEWLINE; }
 <INS>.                        { /* continuation bytes of a wrapped long instruction */ }
+<*><<EOF>>                    { static int done; if (done) yyterminate(); done = 1; BEGIN INITIAL; return NEWLINE; }  /* file may lack a final newline */
 
 %%

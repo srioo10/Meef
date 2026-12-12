@@ -7,6 +7,8 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
 $P loop_f.asm "$T/f.json" >/dev/null
 $P loop_main_rawbytes.asm "$T/main.json" >/dev/null
+printf '0000000000401000 <f>:\n  401000:\tret' > "$T/nonl.asm"   # no final newline
+$P "$T/nonl.asm" "$T/nonl.json" >/dev/null
 objdump -d -M intel --no-show-raw-insn -w /bin/ls > "$T/ls.asm"
 $P "$T/ls.asm" "$T/ls.json" >/dev/null 2>"$T/ls.err"
 
@@ -24,6 +26,8 @@ m = json.load(open(f"{T}/main.json"))
 assert sum(o["count"] for o in m["opcodes"]) == 9, m["opcodes"]
 assert {a["name"] for a in m["apis"]} == {"f", "printf"}, m["apis"]
 assert m["functions"][0]["blocks"][0]["tac"][1] == "call f"
+
+assert json.load(open(f"{T}/nonl.json"))["opcodes"] == [{"name": "RET", "count": 1}]
 
 ls = json.load(open(f"{T}/ls.json"))
 want = sum(1 for l in open(f"{T}/ls.asm") if re.match(r"^\s+[0-9a-f]+:\t", l))
