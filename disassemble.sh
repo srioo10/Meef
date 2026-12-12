@@ -23,17 +23,8 @@ if ! command -v objdump &> /dev/null; then
 fi
 
 clean_disassembly() {
-    local RAW_FILE="$1"
-    local CLEAN_FILE="$2"
-    
-    # Extract just the instruction mnemonics and operands
-    # Remove addresses, hex bytes, section headers, etc.
-    grep -E "^\s+[0-9a-f]+:" "$RAW_FILE" | \
-        sed -E 's/^\s+[0-9a-f]+:\s+[0-9a-f ]+\s+//' | \
-        sed -E 's/\s+#.*//' | \
-        sed -E 's/\s+$//' | \
-        tr '[:lower:]' '[:upper:]' | \
-        grep -v "^$" > "$CLEAN_FILE"
+    # Keep addresses and function headers: the parser builds the CFG from them.
+    cp "$1" "$2"
 }
 
 disassemble_file() {
@@ -57,7 +48,7 @@ disassemble_file() {
     local TEMP_RAW="${OUTPUT}.tmp"
     
     # Disassemble with Intel syntax
-    objdump -d -M intel "$INPUT" > "$TEMP_RAW" 2>/dev/null
+    objdump -d -M intel --no-show-raw-insn -w "$INPUT" > "$TEMP_RAW" 2>/dev/null
     
     if [ $? -ne 0 ]; then
         echo "[✗] objdump failed"

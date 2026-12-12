@@ -19,3 +19,10 @@ data/*.pkl
 .DS_Store
 *.log
 *.env
+
+# Build outputs (bison/flex regenerate these)
+src/cd_frontend/*.o
+src/cd_frontend/meef_parser
+src/cd_frontend/parser.tab.[ch]
+src/cd_frontend/lex.yy.c
+output/

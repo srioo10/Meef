@@ -1,6 +1,6 @@
 CC = gcc
 CFLAGS = -O2 -g -Wall -Wextra
-LDFLAGS = -lfl
+LDFLAGS =
 
 TARGET = meef_parser
 SOURCES = parser.tab.c lex.yy.c cd_context.c semantic_analyzer.c ir_generator.c cfg_builder.c main.c
@@ -34,12 +34,7 @@ clean:
 	@echo "Clean complete!"
 
 test: $(TARGET)
-	@echo "Running test on fake.asm..."
-	@mkdir -p output
-	./$(TARGET) ../../samples/dummy/fake.asm output/fake_ir.json
-	@echo ""
-	@echo "Displaying output:"
-	@cat output/fake_ir.json
+	../../tests/run.sh
 
 install-deps:
 	@echo "Installing dependencies..."
