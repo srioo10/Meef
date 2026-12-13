@@ -1,28 +1,6 @@
-# Core libraries
-pefile
-lief
-capstone
-
-# Data handling and analysis
-pandas
-numpy
-scikit-learn
-
-# Visualization (for notebooks and viz/)
-matplotlib
-seaborn
-
-# static analysis
-yara-python
-
-
-# Graph handling (IR and relationships)
-networkx
-
-# Utility libraries
-tqdm
-joblib
-
-# Jupyter notebooks support
-jupyter
-
+# Python 3.12+. Only needed for pe_imports.py and the classifier scripts in data/models/.
+pefile>=2023.2.7
+scikit-learn==1.10.0   # the saved models were pickled with this version
+joblib>=1.3
+numpy>=1.26
+pandas>=2.0            # train_model.py / train_v2.py only

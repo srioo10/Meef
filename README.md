@@ -34,17 +34,36 @@ Meef emits:
 
 plus whole-file features: opcode counts, called APIs (`printf`, `CreateFileA`, ...), block and edge counts, cyclomatic complexity, and behaviour flags (network, file, registry, injection, crypto, persistence) derived from API names.
 
-## Run it
+## Install
+
+Linux with gcc, make, flex, bison and binutils. Python 3.12+ for the PE import names and the classifier.
 
 ```bash
 sudo apt install gcc make flex bison binutils     # Fedora: sudo dnf install gcc make flex bison binutils
+git clone https://github.com/srioo10/Meef && cd Meef
 make -C src/cd_frontend                            # builds src/cd_frontend/meef_parser
-pip install pefile                                 # PE import names
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Run it
+
+```bash
 ./disassemble.sh sample.exe sample.asm             # objdump -d -M intel, addresses kept, PE imports named
 ./src/cd_frontend/meef_parser sample.asm out.json
 ```
 
-Works on ELF and PE files, anything `objdump` can disassemble. For a PE, `disassemble.sh` runs `pe_imports.py`, which reads the import table with `pefile` and tags every call or jump through an IAT slot (`call QWORD PTR [rip+0x10bfc]`, `call DWORD PTR ds:0x413c34`) and every call to a `jmp [IAT]` thunk with its `DLL!function` name. The parser then lists `MessageBoxA` among the APIs and writes `call USER32.dll!MessageBoxA` in the 3AC, the same way it handles `printf@plt` on ELF. `python3 meef.py` runs a folder of `.asm` files and updates `data/catalog.csv`.
+Works on ELF and PE files, anything `objdump` can disassemble. For a PE, `disassemble.sh` runs `pe_imports.py`, which reads the import table with `pefile` and tags every call or jump through an IAT slot (`call QWORD PTR [rip+0x10bfc]`, `call DWORD PTR ds:0x413c34`) and every call to a `jmp [IAT]` thunk with its `DLL!function` name. The parser then lists `MessageBoxA` among the APIs and writes `call USER32.dll!MessageBoxA` in the 3AC, the same way it handles `printf@plt` on ELF.
+
+`python3 meef.py` finds the `.asm` files under `samples/`, asks which to parse, writes the JSON to `output/ir_results/` and logs each one in `data/catalog.csv`.
+
+To score one PE with the classifier (the v1 model, which fails its bar; see below):
+
+```
+$ python3 data/models/predict.py sample.exe
+malicious probability: 0.31
+held-out F1 0.667 vs baseline 0.847, pre-registered bar FAILED (data/models/PREREG.md)
+```
 
 ## How it works
 
@@ -63,7 +82,7 @@ Works on ELF and PE files, anything `objdump` can disassemble. For a PE, `disass
 make -C src/cd_frontend test
 ```
 
-Checks the CFG of a hand-verified function, raw-bytes input, that every instruction of `/bin/ls` is parsed with zero errors, and that a stripped 32- and 64-bit PE built with mingw (`tests/hello_pe.c`) comes out with `MessageBoxA`, `ExitProcess` and `puts` named. Runs on every push.
+Checks the CFG of a hand-verified function, raw-bytes input, that every instruction of `/bin/ls` is parsed with zero errors, and that a stripped 32- and 64-bit PE built with mingw (`tests/hello_pe.c`) comes out with `MessageBoxA`, `ExitProcess` and `puts` named. CI runs it on every push, then builds a small PE with mingw and runs `predict.py` on it.
 
 ## Limits
 
@@ -107,4 +126,10 @@ Two things stand out, both descriptive. The IR features don't help: on the same 
 - Android: a Dalvik/smali front end that emits the same IR, as the engine behind a scam-APK checker.
 - Classifier features that use the IR itself (API names, per-function CFG shapes) instead of whole-file counts, under a new pre-registration.
 
-MIT licensed.
+## Status
+
+The front end (lexer, parser, CFG, 3AC, PE import names) is done and tested. The classifier is a recorded negative result, not a working detector. Don't use it to decide whether a file is safe.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). `docs/proposal.md` is the original project proposal and literature review.
