@@ -56,8 +56,9 @@ def pe_info(path):
         pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
     except pefile.PEFormatError:
         return None
-    clr = pe.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR"]]
-    if pe.FILE_HEADER.Machine not in MACHINES or clr.VirtualAddress:
+    dirs = pe.OPTIONAL_HEADER.DATA_DIRECTORY
+    clr = pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR"]
+    if pe.FILE_HEADER.Machine not in MACHINES or len(dirs) <= clr or dirs[clr].VirtualAddress:
         return None
     return {
         "sha256": hashlib.sha256(data).hexdigest(),

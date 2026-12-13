@@ -1,0 +1,214 @@
+{
+  "prereg": "data/models/PREREG_v2.md",
+  "final_config": {
+    "features": "both",
+    "model": "hgb",
+    "group_weights": true,
+    "threshold": 0.5
+  },
+  "passed": false,
+  "test_v2": {
+    "model": {
+      "precision": 0.676,
+      "recall": 0.844,
+      "f1": 0.751,
+      "confusion": {
+        "tn": 70,
+        "fp": 44,
+        "fn": 17,
+        "tp": 92
+      }
+    },
+    "baseline": {
+      "precision": 0.664,
+      "recall": 0.761,
+      "f1": 0.709,
+      "confusion": {
+        "tn": 72,
+        "fp": 42,
+        "fn": 26,
+        "tp": 83
+      }
+    }
+  },
+  "ablation_v2_descriptive": {
+    "ir": {
+      "precision": 0.582,
+      "recall": 0.752,
+      "f1": 0.656,
+      "confusion": {
+        "tn": 55,
+        "fp": 59,
+        "fn": 27,
+        "tp": 82
+      }
+    },
+    "static": {
+      "precision": 0.667,
+      "recall": 0.881,
+      "f1": 0.759,
+      "confusion": {
+        "tn": 66,
+        "fp": 48,
+        "fn": 13,
+        "tp": 96
+      }
+    },
+    "both": {
+      "precision": 0.676,
+      "recall": 0.844,
+      "f1": 0.751,
+      "confusion": {
+        "tn": 70,
+        "fp": 44,
+        "fn": 17,
+        "tp": 92
+      }
+    }
+  },
+  "per_group_correct_descriptive": {
+    "BlackCat": "7/12",
+    "Bumblebee": "12/12",
+    "Conti": "11/11",
+    "Dridex": "2/2",
+    "Havoc": "7/12",
+    "Hive": "10/12",
+    "Pikabot": "7/12",
+    "RecordBreaker": "12/12",
+    "SystemBC": "12/12",
+    "TrickBot": "12/12",
+    "audacity": "11/12",
+    "golang": "5/12",
+    "keepassxc": "8/12",
+    "neovim": "3/12",
+    "sharkdp": "2/6",
+    "sysinternals": "2/12",
+    "systeminformer": "12/12",
+    "win32openssh": "12/12",
+    "winmerge": "9/12",
+    "x64dbg": "6/12"
+  },
+  "dev_grouped_cv": {
+    "model": {
+      "logo_f1": 0.867,
+      "gkf5_f1_mean": 0.874,
+      "gkf5_f1_sd": 0.044
+    },
+    "baseline": {
+      "logo_f1": 0.715,
+      "gkf5_f1_mean": 0.751,
+      "gkf5_f1_sd": 0.044
+    }
+  },
+  "n": {
+    "train": 408,
+    "test": 223,
+    "test_benign": 114,
+    "test_malicious": 109
+  },
+  "test_groups": [
+    "BlackCat",
+    "Bumblebee",
+    "Conti",
+    "Dridex",
+    "Havoc",
+    "Hive",
+    "Pikabot",
+    "RecordBreaker",
+    "SystemBC",
+    "TrickBot",
+    "audacity",
+    "golang",
+    "keepassxc",
+    "neovim",
+    "sharkdp",
+    "sysinternals",
+    "systeminformer",
+    "win32openssh",
+    "winmerge",
+    "x64dbg"
+  ],
+  "feature_names": [
+    "uses_network",
+    "uses_fileops",
+    "uses_registry",
+    "uses_memory",
+    "uses_injection",
+    "uses_crypto",
+    "uses_persist",
+    "cfg_num_blocks",
+    "cfg_num_edges",
+    "cfg_branch_density",
+    "cfg_cyclomatic_complexity",
+    "num_unique_apis",
+    "total_api_calls",
+    "top_api_1_count",
+    "top_api_2_count",
+    "top_api_3_count",
+    "top_api_4_count",
+    "top_api_5_count",
+    "top_api_6_count",
+    "top_api_7_count",
+    "top_api_8_count",
+    "top_api_9_count",
+    "top_api_10_count",
+    "num_unique_opcodes",
+    "total_opcodes",
+    "opcode_call_count",
+    "opcode_mov_count",
+    "opcode_push_count",
+    "opcode_pop_count",
+    "opcode_jmp_count",
+    "opcode_ret_count",
+    "opcode_add_count",
+    "opcode_sub_count",
+    "opcode_xor_count",
+    "opcode_test_count",
+    "call_ratio",
+    "jmp_ratio",
+    "api_to_opcode_ratio",
+    "imp_total",
+    "imp_dlls",
+    "imp_by_ordinal",
+    "api_crypto",
+    "api_injection",
+    "api_process",
+    "api_network",
+    "api_registry",
+    "api_antidebug",
+    "api_dynload",
+    "api_service",
+    "api_fileenum",
+    "api_spy",
+    "exports",
+    "sec_count",
+    "sec_entropy_max",
+    "sec_entropy_mean",
+    "sec_entropy_ep",
+    "sec_exec",
+    "sec_wx",
+    "sec_nonstandard",
+    "sec_virt_raw_max",
+    "sec_zero_raw",
+    "ep_not_first_exec",
+    "log_size",
+    "overlay_log",
+    "overlay_entropy",
+    "signed",
+    "res_count",
+    "res_share",
+    "has_version_info",
+    "is_dll",
+    "gui",
+    "aslr",
+    "nx",
+    "cfg_guard",
+    "has_tls",
+    "has_debug",
+    "has_reloc",
+    "has_rich",
+    "upx",
+    "packed_sign"
+  ],
+  "sklearn": "1.10.0"
+}

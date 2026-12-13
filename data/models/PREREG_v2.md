@@ -83,4 +83,18 @@ Selection per family, as in v1: `get_siginfo` (limit 1000), keep `file_type` exe
 
 ## Deviations
 
-None yet.
+- 2026-12-13, before scoring: the first `build_dataset.py --v2` run crashed in `pe_info` on a file whose PE optional header lists fewer than 15 data directories, so the CLR check indexed past the end (the Go download ships such stub files as test data). `pe_info` now drops a file like that, since it cannot be checked for .NET. No v1 file hits this path, so v1 is unchanged. No feature or score had been computed when this was fixed.
+
+## Result (2026-12-13)
+
+Scored once with `train_v2.py score`.
+
+**Test set as built.** 10 malware families, 12 files each downloaded (each family reached 12 within 12 tries). Benign: autohotkey and voidtools had only 2 files each that passed the filters, so both were dropped under the 3-file rule. The reserve, rufus, also had only 2 distinct files (`rufus-4.16.exe` and `rufus-4.16p.exe` are the same binary), so it was dropped too. That leaves 10 benign vendors. 11 malware files failed the pipeline (10 Dridex, 1 Conti): `objdump` rejects the malformed `.reloc` section header in the Dridex files, as it did for 7 v1 files, and one Conti file failed in `pe_imports.py` on non-UTF-8 output. Dridex is left with 2 files. Final v2 test set: 223 files, 114 benign and 109 malicious. `dataset_v2.csv` lists them. The rows for the dropped vendors were removed from the build output; the build is per-group deterministic, so this matches a rebuild without those folders.
+
+- Model (ir + static, HGB, group weights): precision 0.676, recall 0.844, **F1 0.751** (TN 70, FP 44, FN 17, TP 92)
+- Baseline (size + import count): precision 0.664, recall 0.761, **F1 0.709** (TN 72, FP 42, FN 26, TP 83)
+- Dev pool grouped CV for the final config: LOGO F1 0.867, GroupKFold-5 0.874 +- 0.044 (baseline 0.715 and 0.751 +- 0.044)
+
+**Fail** on both conditions: F1 0.751 is below 0.80, and the lead over the baseline is 0.042, short of 0.05.
+
+Descriptive only: on v2 the same HGB setup scores F1 0.656 on the IR features alone, 0.759 on static alone and 0.751 on both. Most errors are false alarms on benign tools: sysinternals 2/12 right, sharkdp 2/6, neovim 3/12, golang 5/12, x64dbg 6/12. Families with the most misses: BlackCat, Havoc and Pikabot, 7/12 each.
