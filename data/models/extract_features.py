@@ -20,7 +20,7 @@ def ir_for(binary, timeout=300):
     with tempfile.TemporaryDirectory() as tmp:
         asm, out = Path(tmp, "a.asm"), Path(tmp, "ir.json")
         with open(asm, "w") as f:
-            subprocess.run(["objdump", "-d", "-M", "intel", "--no-show-raw-insn", "-w", str(binary)],
+            subprocess.run(["objdump", "-d", "-M", "intel", "--no-show-raw-insn", "-w", str(Path(binary).resolve())]  # a name like -x or @file must not become an option,
                            stdout=f, stderr=subprocess.DEVNULL, check=True, timeout=timeout)
         subprocess.run([sys.executable, "-I", str(IMPORTS), str(binary), str(asm)], check=True, timeout=timeout)
         subprocess.run([str(PARSER), str(asm), str(out)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

@@ -38,6 +38,22 @@ assert open(f"{T}/ls.err").read() == "", "parse errors on /bin/ls"
 print(f"ok: f cfg, raw bytes, /bin/ls {got}/{want} instructions, {ls['cfg']['num_blocks']} blocks")
 PY
 
+# Names come from the sample: bytes that are not UTF-8 must still give valid JSON.
+printf '0000000000401000 <f\377x>:\n  401000:\tcall 401010 <ab\377cdef>\n  401005:\tret\n' > "$T/bin.asm"
+$P "$T/bin.asm" "$T/bin.json" >/dev/null
+python3 -I -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$T/bin.json"
+if ${PY:-python3} -c 'import pefile' 2>/dev/null; then
+  ${PY:-python3} -I - <<'PY'
+import sys; sys.path.insert(0, "..")
+import pe_imports
+assert pe_imports.iat_map("/bin/ls") == {}                     # not a PE: no names, no crash
+name = pe_imports.clean(b"Foo\n00401000 <X>:+1!y")
+assert "\n" not in name and not set("<>+!") & set(name), name
+print("ok: non-PE input, hostile import names")
+PY
+fi
+echo "ok: bytes that are not UTF-8"
+
 MINGW64=${MINGW64:-x86_64-w64-mingw32-gcc}; MINGW32=${MINGW32:-i686-w64-mingw32-gcc}; PY=${PY:-python3}
 if command -v ${MINGW64%% *} >/dev/null && command -v ${MINGW32%% *} >/dev/null && $PY -c 'import pefile' 2>/dev/null; then
   for bits in 64 32; do

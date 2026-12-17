@@ -98,11 +98,11 @@ def static_features(path):
 
     overlay_at = pe.get_overlay_data_start_offset()
     overlay = data[overlay_at:] if overlay_at else b""
-    security = pe.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_SECURITY"]]
+    dirs, sec = pe.OPTIONAL_HEADER.DATA_DIRECTORY, pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_SECURITY"]
     f["log_size"] = math.log10(len(data))
     f["overlay_log"] = math.log10(1 + len(overlay))
     f["overlay_entropy"] = entropy(overlay[:1 << 20])
-    f["signed"] = int(security.Size > 0)
+    f["signed"] = int(len(dirs) > sec and dirs[sec].Size > 0)   # a PE may list fewer directories
 
     res = [e for t in getattr(getattr(pe, "DIRECTORY_ENTRY_RESOURCE", None), "entries", []) or []
            for n in getattr(getattr(t, "directory", None), "entries", []) or []

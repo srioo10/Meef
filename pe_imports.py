@@ -17,17 +17,25 @@ LINE = re.compile(r"^(\s*([0-9a-f]+):\t(?:[0-9a-f]{2} [0-9a-f ]*\t)?(?:(?:bnd|no
 DIRECT = re.compile(r"(?:0x)?([0-9a-f]+)(?: <[^>]*>)?")
 
 
+def clean(raw):
+    """An import name from the file. It must not break the <DLL!function> line or add new lines."""
+    return re.sub(r"[\x00-\x20\x7f<>+!#]", "_", raw.decode(errors="replace"))
+
+
 def iat_map(path):
-    """IAT slot address -> 'DLL!function' for normal and delay-load imports."""
-    pe = pefile.PE(path, fast_load=True)
-    pe.parse_data_directories(directories=[
-        pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"],
-        pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT"]])
+    """IAT slot address -> 'DLL!function' for normal and delay-load imports. {} if it is not a PE."""
+    try:
+        pe = pefile.PE(path, fast_load=True)
+        pe.parse_data_directories(directories=[
+            pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"],
+            pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT"]])
+    except pefile.PEFormatError:
+        return {}
     names = {}
     for entry in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []) + getattr(pe, "DIRECTORY_ENTRY_DELAY_IMPORT", []):
-        dll = entry.dll.decode(errors="replace")
+        dll = clean(entry.dll)
         for imp in entry.imports:
-            fn = imp.name.decode(errors="replace") if imp.name else f"ord{imp.ordinal}"
+            fn = clean(imp.name) if imp.name else f"ord{imp.ordinal}"
             names[imp.address] = f"{dll}!{fn}"
     return names
 
@@ -70,7 +78,7 @@ if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     binary, asm = sys.argv[1:]
-    with open(asm) as f:
+    with open(asm, encoding="utf-8", errors="replace") as f:
         lines = f.read().split("\n")
     with open(asm, "w") as f:
         f.write("\n".join(annotate(lines, iat_map(binary))))

@@ -10,7 +10,7 @@ int is_address(const char *str) {
     // Check for 0x prefix
     if (str[0] == '0' && (str[1] == 'x' || str[1] == 'X')) {
         for (size_t i = 2; i < strlen(str); i++) {
-            if (!isxdigit(str[i])) return 0;
+            if (!isxdigit((unsigned char)str[i])) return 0;
         }
         return strlen(str) > 4;  // Must be reasonable length
     }
@@ -18,7 +18,7 @@ int is_address(const char *str) {
     // Check if all hex digits (addresses without 0x)
     if (strlen(str) >= 6) {  // Addresses are typically 6+ hex digits
         for (size_t i = 0; i < strlen(str); i++) {
-            if (!isxdigit(str[i])) return 0;
+            if (!isxdigit((unsigned char)str[i])) return 0;
         }
         return 1;
     }

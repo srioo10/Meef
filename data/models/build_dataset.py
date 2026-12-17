@@ -48,8 +48,10 @@ def toolchain(pe, data):
 
 def pe_info(path):
     """PREREG local filters. Returns descriptive columns, or None if the file is out."""
+    if path.stat().st_size > MAX_SIZE:
+        return None
     data = path.read_bytes()
-    if len(data) > MAX_SIZE or data[:2] != b"MZ":
+    if data[:2] != b"MZ":
         return None
     try:
         pe = pefile.PE(data=data, fast_load=True)

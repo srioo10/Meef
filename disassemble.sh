@@ -24,7 +24,7 @@ fi
 
 clean_disassembly() {
     # Keep addresses and function headers: the parser builds the CFG from them.
-    cp "$1" "$2"
+    cp -- "$1" "$2"
 }
 
 disassemble_file() {
@@ -48,7 +48,7 @@ disassemble_file() {
     local TEMP_RAW="${OUTPUT}.tmp"
     
     # Disassemble with Intel syntax
-    objdump -d -M intel --no-show-raw-insn -w "$INPUT" > "$TEMP_RAW" 2>/dev/null
+    objdump -d -M intel --no-show-raw-insn -w "$(realpath -- "$INPUT")" > "$TEMP_RAW" 2>/dev/null
     
     if [ $? -ne 0 ]; then
         echo "[✗] objdump failed"
@@ -61,7 +61,7 @@ disassemble_file() {
     rm -f "$TEMP_RAW"
 
     # PE: name calls through the import table (needs pefile)
-    if [ "$(head -c2 "$INPUT")" = "MZ" ]; then
+    if [ "$(head -c2 -- "$INPUT")" = "MZ" ]; then
         python3 "$(dirname "$0")/pe_imports.py" "$INPUT" "$OUTPUT" || echo "[!] import names skipped (pip install pefile)"
     fi
     

@@ -6,7 +6,7 @@ static void jstr(FILE *f, const char *s) {
     fputc('"', f);
     for (; s && *s; s++) {
         if (*s == '"' || *s == '\\') fprintf(f, "\\%c", *s);
-        else if ((unsigned char)*s < 0x20) fprintf(f, "\\u%04x", *s);
+        else if ((unsigned char)*s < 0x20 || (unsigned char)*s >= 0x80) fprintf(f, "\\u%04x", (unsigned char)*s);  // names come from the sample: keep the JSON valid
         else fputc(*s, f);
     }
     fputc('"', f);
