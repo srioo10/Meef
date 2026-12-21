@@ -29,9 +29,9 @@ def on_stack(mem): return bool(regs(mem) & {"bp", "sp"})
 def number(text): return int(text, 0) if NUM.fullmatch(text.strip()) else None
 
 
-def loops(blocks):
-    """The loops of a function: groups of blocks that can all reach each other (Tarjan, without recursion)."""
-    succ = {b["id"]: b["succs"] for b in blocks}; order, low, stack, on, out = {}, {}, [], set(), []
+def rings(succ):
+    """Groups of blocks that can all reach each other (Tarjan, without recursion)."""
+    order, low, stack, on, out = {}, {}, [], set(), []
     for root in succ:
         if root in order: continue
         todo = [(root, iter(succ[root]))]; order[root] = low[root] = len(order); stack.append(root); on.add(root)
@@ -49,12 +49,22 @@ def loops(blocks):
                     while True:
                         k = stack.pop(); on.discard(k); group.add(k)
                         if k == n: break
-                    if len(group) > 1 or n in succ[n]: out.append([b for b in blocks if b["id"] in group])
-    inner = []
-    for l in out:                                        # take the way in out of each loop, and what still goes round is a loop inside it
-        ids = {b["id"] for b in l}; ways_in = {k for b in blocks if b["id"] not in ids for k in b["succs"] if k in ids} or {l[0]["id"]}
-        if len(l) > 1: inner += loops([b for b in l if b["id"] not in ways_in])
-    return out + inner
+                    if len(group) > 1 or n in succ[n]: out.append(group)
+    return out
+
+
+def loops(blocks):
+    """The loops of a function, the ones inside other loops too."""
+    by_id = {b["id"]: b for b in blocks}; before, out, todo = {}, [], [set(by_id)]
+    for b in blocks:
+        for k in b["succs"]: before.setdefault(k, set()).add(b["id"])
+    while todo:
+        part = todo.pop()
+        for group in rings({n: by_id[n]["succs"] for n in sorted(part)}):
+            out.append([by_id[n] for n in sorted(group)])
+            inside = group - {n for n in group if before.get(n, set()) - group}         # take the way in out, and what still goes round is a loop inside it
+            if len(group) > 1: todo.append(inside if len(inside) < len(group) else group - {min(group)})
+    return out
 
 
 def split(line):

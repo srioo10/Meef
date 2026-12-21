@@ -64,6 +64,7 @@ want = {("decode-loop", "unxor"), ("decode-loop", "fixed"), ("hash-loop", "ror13
 for f, found in got.items():
     have = {(t["trick"], t["function"]) for t in found}
     if f.endswith("stripped"): assert {k for k, _ in have} == {k for k, _ in want}, have
+    elif not want <= have: import subprocess; sys.exit(f"{f}: missed {want - have}\n" + "".join(subprocess.run(["objdump", "-d", "-M", "intel", "-w", "--no-show-raw-insn", f"--disassemble={n}", f], capture_output=True, text=True).stdout for _, n in want - have))
     else: assert want <= have and not {n for _, n in have} & {"djb", "use", "main"}, (f, want ^ have)
     assert any(t["detail"] == "'cmd.exe /c'" for t in found) and any(t["detail"] == "number 0x18" for t in found), found
 assert not {t["trick"] for t in plain} & {"peb", "raw-syscall", "hash-loop", "timing-check", "debugger-check"}, plain
