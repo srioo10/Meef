@@ -71,6 +71,7 @@ def split(line):
     """'a = b op c' -> (a, 'b op c'). Vector and rotate instructions stay opaque in the IR, so give them the same shape."""
     if m := re.match(r"v?pxor\s+([^,]+),(.+)", line): parts = [x.strip() for x in m[2].split(",")]; x = parts[0] if len(parts) > 1 else m[1].strip(); return m[1].strip(), f"{x} ^ {parts[-1]}" if x != parts[-1] else "0"
     if m := re.match(r"(ro[lr])\s+([^,]+),(\S+)", line): x = m[2].split("PTR ")[-1].strip(); return x, f"{x} {m[1]} {m[3]}"
+    if m := re.match(r"rorx\s+([^,]+),([^,]+),(\S+)", line): return m[1].strip(), f"{m[2].split('PTR ')[-1].strip()} ror {m[3]}"
     if m := re.match(r"v?movdqu?a?\s+([^,]+),(.+)", line): return m[1].split("PTR ")[-1], m[2].split("PTR ")[-1]
     a, eq, b = line.partition(" = "); return (a.strip(), b.strip()) if eq and not line.startswith(("if ", "flags")) else (None, line)
 

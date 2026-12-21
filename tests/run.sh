@@ -55,6 +55,7 @@ fi
 echo "ok: bytes that are not UTF-8"
 
 for o in O0 O1 O2 O3 Os; do gcc -$o -w tricks.c -o "$T/tricks_$o"; done
+gcc -O2 -mbmi2 -w tricks.c -o "$T/tricks_bmi2"                    # newer CPUs rotate with rorx
 gcc -O2 -s tricks.c -w -o "$T/stripped"                          # no names at all: only the code is left to go by
 python3 -I ../tricks.py --json "$T"/tricks_* "$T/stripped" /bin/ls > "$T/tricks.json"
 python3 -I - "$T" <<'PY'
