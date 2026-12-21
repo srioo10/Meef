@@ -54,6 +54,22 @@ PY
 fi
 echo "ok: bytes that are not UTF-8"
 
+for o in O0 O1 O2 O3 Os; do gcc -$o -w tricks.c -o "$T/tricks_$o"; done
+gcc -O2 -s tricks.c -w -o "$T/stripped"                          # no names at all: only the code is left to go by
+python3 -I ../tricks.py --json "$T"/tricks_* "$T/stripped" /bin/ls > "$T/tricks.json"
+python3 -I - "$T" <<'PY'
+import json, sys
+got = json.load(open(f"{sys.argv[1]}/tricks.json")); plain = got.pop("/bin/ls")
+want = {("decode-loop", "unxor"), ("decode-loop", "fixed"), ("hash-loop", "ror13"), ("peb", "peb"), ("raw-syscall", "direct"), ("timing-check", "slow"), ("stack-string", "stackstr"), ("debugger-check", "dbg")}
+for f, found in got.items():
+    have = {(t["trick"], t["function"]) for t in found}
+    if f.endswith("stripped"): assert {k for k, _ in have} == {k for k, _ in want}, have
+    else: assert want <= have and not {n for _, n in have} & {"djb", "use", "main"}, (f, want ^ have)
+    assert any(t["detail"] == "'cmd.exe /c'" for t in found) and any(t["detail"] == "number 0x18" for t in found), found
+assert not {t["trick"] for t in plain} & {"peb", "raw-syscall", "hash-loop", "timing-check", "debugger-check"}, plain
+print(f"ok: 7 tricks found in {len(got)} builds, stripped too")
+PY
+
 MINGW64=${MINGW64:-x86_64-w64-mingw32-gcc}; MINGW32=${MINGW32:-i686-w64-mingw32-gcc}; PY=${PY:-python3}
 if command -v ${MINGW64%% *} >/dev/null && command -v ${MINGW32%% *} >/dev/null && $PY -c 'import pefile' 2>/dev/null; then
   for bits in 64 32; do

@@ -8,6 +8,26 @@ A compiler-style front end for malware analysis. Meef reads x86/x64 disassembly,
 binary ──objdump──► asm text ──flex lexer──► bison grammar ──► CFG builder ──► 3AC + JSON
 ```
 
+## Finding what malware hides
+
+Malware that hides its imports looks clean to anything that reads import names. `tricks.py` follows the values through the three-address code and the loops instead, so it works on a stripped file with no names in it:
+
+```
+$ ./tricks.py sample
+sample: 11 found
+  hash-loop      .text at 0x4005d0  ror 13
+                 a loop turns a string into a number with rotate and add: how shellcode finds an API without naming it [T1027.007]
+  decode-loop    .text at 0x4007c0  key 0x5a
+                 a loop reads memory, XORs it and writes it back: code or strings being decoded [T1140]
+  stack-string   .text at 0x400654  'cmd.exe /c'
+                 builds a string on the stack piece by piece, so it isn't in the file's strings [T1027]
+  ...
+```
+
+It also finds PEB reads, the BeingDebugged check, direct system calls and clock-based sandbox checks, each with its ATT&CK number. `--json` gives the same for scripts.
+
+All seven are found in the test program at `-O0`, `-O1`, `-O2`, `-O3` and `-Os`. On 250 random programs under 600 KB from `/usr/bin`, PEB, debugger, syscall and hash findings: none. One was flagged for clock reads (turbostat, which does measure the CPU) and 16 for decode loops, which is real XOR code like the HMAC key padding (0x36, 0x5c) in ssh-add and grub2-mkimage. A decode loop or a stack string alone isn't a verdict, since honest programs have them too.
+
 ## What it gives you
 
 For this function (from `tests/loop_f.asm`):
@@ -66,7 +86,8 @@ Works on ELF and PE files, anything `objdump` can disassemble. For a PE, `disass
 | Parser | `src/cd_frontend/parser.y` | Grammar over lines, with error recovery so one odd line never stops the run |
 | CFG | `src/cd_frontend/cfg_builder.c` | Leaders = function start, in-function jump targets, instruction after a jump/ret. Edges for fallthrough, taken/not-taken, jumps. Indirect jumps are marked, never guessed |
 | 3AC | `src/cd_frontend/ir_generator.c` | mov/arith/lea/cmp/test/jcc/call/push/pop/... become `a = b op c`, `if cc goto Bn`; anything else is kept verbatim |
-| Behaviour | `src/cd_frontend/semantic_analyzer.c` | Flags from called API names only |
+| Behaviour | `src/cd_frontend/semantic_analyzer.c` | Flags from called API names |
+| Tricks | `tricks.py` | Finds the loops in the CFG, follows loaded, XORed and rotated values through the 3AC, and puts stack strings back together |
 
 ## Tests
 
