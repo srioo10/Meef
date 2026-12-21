@@ -55,7 +55,7 @@ fi
 echo "ok: bytes that are not UTF-8"
 
 for o in O0 O1 O2 O3 Os; do gcc -$o -w tricks.c -o "$T/tricks_$o"; done
-gcc -O2 -mbmi2 -w tricks.c -o "$T/tricks_bmi2"                    # newer CPUs rotate with rorx
+for v in v3 v4; do for o in O1 O2 O3; do gcc -$o -march=x86-64-$v -w tricks.c -o "$T/tricks_$v$o"; done; done      # newer CPUs rotate with rorx and decode 32 or 64 bytes at once
 gcc -O2 -s tricks.c -w -o "$T/stripped"                          # no names at all: only the code is left to go by
 python3 -I ../tricks.py --json "$T"/tricks_* "$T/stripped" /bin/ls > "$T/tricks.json"
 python3 -I - "$T" <<'PY'

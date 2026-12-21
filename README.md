@@ -26,7 +26,7 @@ sample: 11 found
 
 It also finds PEB reads, the BeingDebugged check, direct system calls and clock-based sandbox checks, each with its ATT&CK number. `--json` gives the same for scripts.
 
-All seven are found in the test program at `-O0`, `-O1`, `-O2`, `-O3`, `-Os` and with BMI2 instructions. On 250 random programs under 600 KB from `/usr/bin`, PEB, debugger, syscall and hash findings: none. One was flagged for clock reads (turbostat, which does measure the CPU) and 16 for decode loops, which is real XOR code like the HMAC key padding (0x36, 0x5c) in ssh-add and grub2-mkimage. A decode loop or a stack string alone isn't a verdict, since honest programs have them too.
+All seven are found in the test program at `-O0`, `-O1`, `-O2`, `-O3`, `-Os` and in builds for newer CPUs, where the loops use AVX. On 250 random programs under 600 KB from `/usr/bin`, PEB, debugger, syscall and hash findings: none. One was flagged for clock reads (turbostat, which does measure the CPU) and 16 for decode loops, which is real XOR code like the HMAC key padding (0x36, 0x5c) in ssh-add and grub2-mkimage. A decode loop or a stack string alone isn't a verdict, since honest programs have them too.
 
 ## What it gives you
 
